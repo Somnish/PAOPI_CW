@@ -4,7 +4,7 @@ import time
 from agency import (
     Agency, Apartment, CommercialSpace,
     House, Client, ListingType,
-    ViewingSession, PropertyEditor
+    ViewingSession, PropertyEditor, BASE_DIR
     )
 
 
@@ -13,17 +13,19 @@ def show_menu():
     print("\n" + "=" * 50)
     print("      АГЕНТСТВО НЕРУХОМОСТІ ELITE HOUSE")
     print("=" * 50)
-    print("1. Показати всі об'єкти")
-    print("2. Додати квартиру")
-    print("3. Додати комерційне приміщення")
-    print("4. Додати будинок")
-    print("5. Фільтрація за ціною та типом")
-    print("6. Зберегти стан системи")
-    print("7. Експорт CSV")
-    print("8. Демонстрація контекстного менеджера")
-    print("9. Показати статистику комісії")
+    print("1.  Показати всі об'єкти (за зростанням ціни)")
+    print("2.  Додати квартиру")
+    print("3.  Додати комерційне приміщення")
+    print("4.  Додати будинок")
+    print("5.  Фільтрація за ціною та типом")
+    print("6.  Зберегти стан системи")
+    print("7.  Експорт CSV (повний список)")
+    print("8.  Демонстрація контекстного менеджера")
+    print("9.  Показати статистику комісії")
     print("10. Редагувати об'єкт")
-    print("0. Вихід")
+    print("11. Пошук об'єкта за назвою або ID")
+    print("12. Експорт CSV через генератор (тільки доступні)")
+    print("0.  Вихід")
     print("=" * 50)
 
 def read_client() -> Client:
@@ -78,7 +80,7 @@ def main():
                     else:
                         print(f"\nУсього об'єктів: {len(agency)}")
                         for obj in agency:
-                            print(obj)
+                            print(obj.get_description())
 
                 case "2":
                     print("\n--- Додавання квартири ---")
@@ -114,11 +116,22 @@ def main():
                     print("Будинок додано.")
 
                 case "5":
-                    print("\n--- Демонстрація кастомного ітератора (Фільтрація) ---")
+                    print("\n--- Фільтрація за ціною та типом ---")
                     min_price = float(input("Мінімальна ціна: "))
                     max_price = float(input("Максимальна ціна: "))
                     listing_type = read_listing_type()
-                    result = list(agency.get_filtered_properties(min_price, max_price, listing_type))
+
+                    print("\nСортування за ціною:")
+                    print("1. Від дешевших до дорожчих")
+                    print("2. Від дорожчих до дешевших")
+                    sort_choice = input("Оберіть порядок: ").strip()
+                    reverse = sort_choice == "2"
+
+                    result = sorted(
+                        agency.get_filtered_properties(min_price, max_price, listing_type),
+                        reverse=reverse
+                    )
+
                     if not result:
                         print("Нічого не знайдено.")
                     else:
@@ -158,9 +171,51 @@ def main():
                         new_title = input("Нова назва: ").strip()
                         if new_title:
                             editable.title = new_title
-                        new_price = float(input("Нова ціна: "))
-                        editable.price = new_price
+
+                        new_price = input("Нова ціна (Enter — залишити): ").strip()
+                        if new_price:
+                            editable.price = float(new_price)
+                                                
+                        current = "доступний(+)" if editable.is_available else "недоступний(-)"
+                        print(f"Поточний статус: {current}")
+                        change = input("Змінити статус? (доступний(+))/(недоступний(-))): ").strip().lower()
+
+                        if change == "+":
+                            editable.mark_as_available()
+                            print("Статус змінено: доступний.")
+                        elif change == "-":
+                            editable.mark_as_sold()
+                            print(f"Статус змінено: {editable.status}")
+
                     print("Зміни збережено.")
+
+                case "11":
+                    print("\n--- Пошук об'єкта ---")
+                    query = input("Введіть назву або ID: ").strip()
+
+                    # Спочатку пошук за ID
+                    found_by_id = agency.find_by_id(query)
+                    if found_by_id:
+                        print("\nЗнайдено за ID:")
+                        print(found_by_id)
+                    else:
+                        # Пошук за назвою
+                        results = agency.search_by_title(query)
+                        if results:
+                            print(f"\nЗнайдено за назвою ({len(results)} шт.):")
+                            for obj in results:
+                                print(obj)
+                        else:
+                            print("Нічого не знайдено.")
+
+                case "12":
+                    print("\n--- Експорт через генератор (тільки доступні об'єкти) ---")
+                    filepath = "available_export.csv"
+                    full_path = BASE_DIR / filepath
+                    with open(full_path, "w", encoding="utf-8-sig") as f:
+                        for line in agency.export_to_csv_generator(only_available=True):
+                            f.write(line + "\n")
+                    print(f"Генераторний CSV збережено у файл: {filepath}")
 
                 case "0":
                     print("\nАвтозбереження...")
